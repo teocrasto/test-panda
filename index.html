@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panda: inclinometri e vista 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #D4D0C3;
+  --glass: #BBC2A6;
+  --glass-edge: #8A917A;
+  --ink: #1E2318;
+  --ink-soft: #424A37;
+  --on-ink: #E8E5D8;
+  --alert: #A02A18;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #1A1612;
+    --glass: #241B0F;
+    --glass-edge: #52401F;
+    --ink: #F4A83A;
+    --ink-soft: #B98030;
+    --on-ink: #1A1612;
+    --alert: #FF7A5C;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #1A1612;
+  --glass: #241B0F;
+  --glass-edge: #52401F;
+  --ink: #F4A83A;
+  --ink-soft: #B98030;
+  --on-ink: #1A1612;
+  --alert: #FF7A5C;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: "Chakra Petch", "DIN Alternate", "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.wrap { max-width: 760px; margin: 0 auto; padding: 16px 14px 32px; }
+h1 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+.status { margin: 4px 0 14px; color: var(--ink-soft); font-size: 0.9rem; min-height: 2.6em; }
+.status.error { color: var(--alert); }
+
+.view {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  max-height: 68vh;
+  width: 100%;
+  background: var(--glass);
+  border: 2px solid var(--glass-edge);
+  border-radius: 14px;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.view canvas { display: block; width: 100%; height: 100%; }
+.hud {
+  position: absolute; left: 10px; top: 8px;
+  display: flex; gap: 18px;
+  pointer-events: none;
+}
+.hud div { display: flex; flex-direction: column; line-height: 1.15; }
+.hud .lbl { font-size: 0.78rem; color: var(--ink-soft); }
+.hud .num { font-size: clamp(1.4rem, 6vw, 1.9rem); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hud .dir { font-size: 0.78rem; color: var(--ink-soft); }
+.hint { position: absolute; right: 10px; bottom: 8px; font-size: 0.75rem; color: var(--ink-soft); pointer-events: none; }
+
+.views { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.btn {
+  font: inherit; font-weight: 500;
+  min-height: 44px; padding: 8px 16px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  background: transparent; color: var(--ink);
+  cursor: pointer;
+}
+.btn.small { padding: 6px 12px; }
+.btn.primary, .btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+select {
+  font: inherit;
+  min-height: 44px; padding: 6px 10px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  background: var(--glass); color: var(--ink);
+}
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.time { font-variant-numeric: tabular-nums; color: var(--ink-soft); font-size: 0.9rem; margin-left: auto; }
+input[type="range"] { width: 100%; accent-color: var(--ink); min-height: 32px; }
+.scrub { margin-top: 10px; }
+
+details.settings { margin-top: 18px; border-top: 2px solid var(--glass-edge); padding-top: 10px; }
+details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.setting { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.setting label.lbl { font-size: 0.9rem; color: var(--ink-soft); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.check input { width: 22px; height: 22px; accent-color: var(--ink); }
+.note { margin: 14px 0 0; font-size: 0.85rem; color: var(--ink-soft); max-width: 62ch; }
+.paint { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.plabel { font-size: 0.9rem; color: var(--ink-soft); margin-right: 4px; }
+.sw { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--ink); padding: 0; cursor: pointer; }
+.sw[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.swpick { width: 44px; height: 44px; padding: 0; border: 2px solid var(--ink); border-radius: 8px; background: transparent; cursor: pointer; }
+.gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.gauge { margin: 0; background: var(--glass); border: 2px solid var(--glass-edge); border-radius: 14px; padding: 10px 8px 12px; min-width: 0; }
+.gauge figcaption { display: flex; flex-direction: column; padding: 0 4px 2px; line-height: 1.2; }
+.gname { font-weight: 600; font-size: 1.05rem; }
+.gsub { font-size: 0.8rem; color: var(--ink-soft); }
+.gauge svg { width: 100%; height: auto; display: block; }
+.read { padding: 0 4px; display: flex; flex-direction: column; }
+.read .num { font-size: clamp(1.9rem, 9vw, 2.7rem); font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.read .dir { font-size: 0.85rem; color: var(--ink-soft); }
+.tick { stroke: var(--ink-soft); stroke-width: 1.2; }
+.tick.major { stroke: var(--ink); stroke-width: 2.2; }
+.ref { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
+.pointer { fill: var(--ink); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Panda: inclinometri e vista 3D</h1>
+  <p id="status" class="status" aria-live="polite">Nessun dato. Carica lo zip di Sensor Logger oppure prova la demo.</p>
+
+  <section class="gauges" aria-label="Inclinometri">
+    <figure class="gauge">
+      <figcaption><span class="gname">Rollio</span><span class="gsub">vista da dietro</span></figcaption>
+      <svg viewBox="0 4 200 176" role="img" aria-label="Vista posteriore della Panda: mostra l’inclinazione laterale">
+        <g id="ticksR"></g>
+        <line class="ref" x1="14" y1="100" x2="186" y2="100"/>
+        <g id="gR">
+          <image id="imgRear" x="0" y="0" width="200" height="200"/>
+          <polygon class="pointer" points="100,24 95,34 105,34"/>
+        </g>
+      </svg>
+      <div class="read"><span class="num" id="rollNum">0,0°</span><span class="dir" id="rollDir">in piano</span></div>
+    </figure>
+    <figure class="gauge">
+      <figcaption><span class="gname">Beccheggio</span><span class="gsub">vista laterale</span></figcaption>
+      <svg viewBox="0 4 200 176" role="img" aria-label="Vista laterale della Panda: mostra se il muso è alzato o abbassato">
+        <g id="ticksS"></g>
+        <line class="ref" x1="14" y1="100" x2="186" y2="100"/>
+        <g id="gS">
+          <image id="imgSide" x="0" y="0" width="200" height="200"/>
+          <polygon class="pointer" points="100,24 95,34 105,34"/>
+        </g>
+      </svg>
+      <div class="read"><span class="num" id="pitchNum">0,0°</span><span class="dir" id="pitchDir">in piano</span></div>
+    </figure>
+  </section>
+
+  <div class="view" id="view" aria-label="Modello 3D della Panda. Trascina per girare la vista, pizzica o usa la rotella per lo zoom.">
+    <span class="hint">Trascina per girare la vista</span>
+  </div>
+
+  <div class="views" role="group" aria-label="Punto di vista">
+    <button class="btn small" type="button" data-view="q" aria-pressed="true">Tre quarti</button>
+    <button class="btn small" type="button" data-view="f" aria-pressed="false">Frontale</button>
+    <button class="btn small" type="button" data-view="s" aria-pressed="false">Laterale</button>
+    <button class="btn small" type="button" data-view="t" aria-pressed="false">Dall’alto</button>
+  </div>
+
+  <div class="row">
+    <button class="btn" id="modelBtn" type="button">Carica modello .glb</button>
+    <button class="btn" id="simpleBtn" type="button" hidden>Torna al modello semplice</button>
+    <input type="file" id="modelFile" accept=".glb,.gltf,model/gltf-binary" hidden>
+  </div>
+  <p class="note">Il modello resta nel tuo browser, non viene inviato a nessuno. Dopo il primo caricamento viene ricordato.</p>
+
+  <div class="paint" role="group" aria-label="Colore della carrozzeria">
+    <span class="plabel">Colore</span>
+    <button class="sw" type="button" data-c="#B8191E" style="background:#B8191E" aria-label="Rosso" aria-pressed="true"></button>
+    <button class="sw" type="button" data-c="#E9E7E1" style="background:#E9E7E1" aria-label="Bianco" aria-pressed="false"></button>
+    <button class="sw" type="button" data-c="#8D8D8D" style="background:#8D8D8D" aria-label="Grigio, come nel file originale" aria-pressed="false"></button>
+    <button class="sw" type="button" data-c="#1F4E8C" style="background:#1F4E8C" aria-label="Blu" aria-pressed="false"></button>
+    <button class="sw" type="button" data-c="#2F6B45" style="background:#2F6B45" aria-label="Verde" aria-pressed="false"></button>
+    <button class="sw" type="button" data-c="#E0B21A" style="background:#E0B21A" aria-label="Giallo" aria-pressed="false"></button>
+    <button class="sw" type="button" data-c="#1B1B1D" style="background:#1B1B1D" aria-label="Nero" aria-pressed="false"></button>
+    <input class="swpick" type="color" id="paintPick" value="#B8191E" aria-label="Colore personalizzato">
+  </div>
+
+  <div class="row">
+    <button class="btn primary" id="loadBtn" type="button">Carica zip o CSV</button>
+    <button class="btn" id="demoBtn" type="button">Demo</button>
+    <button class="btn" id="liveBtn" type="button" aria-pressed="false">Sensori dal vivo</button>
+    <input type="file" id="file" accept=".zip,.csv,.txt,application/zip,text/csv,text/plain" hidden>
+  </div>
+
+  <p class="note" id="liveNote" hidden>Dentro Claude i sensori di movimento sono bloccati. Per i dati dal vivo apri la versione indipendente della pagina in Safari sull’iPhone.</p>
+
+  <div class="row">
+    <button class="btn" id="playBtn" type="button" disabled>Avvia</button>
+    <select id="speed" aria-label="Velocità di riproduzione">
+      <option value="0.5">0,5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+      <option value="4">4×</option>
+    </select>
+    <span class="time" id="timeLbl">0,0 / 0,0 s</span>
+  </div>
+  <div class="scrub">
+    <input type="range" id="scrub" min="0" max="1000" step="1" value="0" disabled aria-label="Posizione nel tempo">
+  </div>
+
+  <details class="settings">
+    <summary>Impostazioni</summary>
+    <div class="setting">
+      <label class="lbl" for="type">Tipo di dati</label>
+      <select id="type">
+        <option value="auto">Automatico</option>
+        <option value="g">Gravità o accelerometro (x, y, z)</option>
+        <option value="q">Quaternione (qx, qy, qz, qw)</option>
+      </select>
+    </div>
+    <div class="setting">
+      <label class="lbl" for="mount">Come è montato il telefono</label>
+      <select id="mount">
+        <option value="v">In piedi sul cruscotto, schermo verso chi guida</option>
+        <option value="vl">In piedi, girato in orizzontale con la parte alta a sinistra</option>
+        <option value="vr">In piedi, girato in orizzontale con la parte alta a destra</option>
+        <option value="p">Piatto, parte alta verso il muso</option>
+        <option value="l">Piatto, parte alta verso il lato sinistro dell’auto</option>
+        <option value="r">Piatto, parte alta verso il lato destro dell’auto</option>
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" id="invRoll"> Inverti rollio</label>
+    <label class="check"><input type="checkbox" id="invPitch"> Inverti beccheggio</label>
+    <label class="check"><input type="checkbox" id="quatInv"> Inverti quaternione (solo se i versi non tornano)</label>
+    <label class="check"><input type="checkbox" id="flipModel"> Inverti il muso del modello .glb</label>
+    <div class="setting">
+      <label class="lbl" for="smooth">Smorzamento: <span id="smoothLbl">20%</span></label>
+      <input type="range" id="smooth" min="0" max="90" step="5" value="20">
+    </div>
+    <div class="row">
+      <button class="btn" id="zeroBtn" type="button" disabled>Azzera qui</button>
+      <button class="btn" id="unzeroBtn" type="button" disabled>Annulla azzeramento</button>
+    </div>
+    <p class="note">Il rollio è l’inclinazione laterale, il beccheggio è muso su o giù. Se un movimento va nel verso sbagliato, usa Inverti. «Azzera qui» prende la posizione attuale come livello.</p>
+  </details>
+
+  <p class="note">L’anello fisso attorno all’auto è il livello orizzontale, il triangolo indica il muso. Il modello ruota attorno al suo centro, senza imbardata.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var D2R = Math.PI / 180;
+  var MOUNTS = {
+    v:  { F: [0, 0, -1], R: [1, 0, 0] },
+    vl: { F: [0, 0, -1], R: [0, -1, 0] },
+    vr: { F: [0, 0, -1], R: [0, 1, 0] },
+    p:  { F: [0, 1, 0],  R: [1, 0, 0] },
+    l:  { F: [1, 0, 0],  R: [0, -1, 0] },
+    r:  { F: [-1, 0, 0], R: [0, 1, 0] }
+  };
+  var PREF_KEY = "panda-3d-v1";
+  var S = {
+    data: null, roll: null, pitch: null, dur: 0,
+    mount: "v", invRoll: false, invPitch: false, quatInv: false, smooth: 0.2, type: "auto",
+    zr: 0, zp: 0, t: 0, playing: false, speed: 1, sr: 0, sp: 0, dragging: false,
+    model: null, holder: null, flip: false, carObj: null, simpleCar: null, paint: "#B8191E", redMat: null,
+    live: false, liveG: null, liveCount: 0, wake: null
+  };
+  var shown = {};
+
+  function setStatus(msg, isError) {
+    var el = $("status");
+    el.textContent = msg;
+    el.className = "status" + (isError ? " error" : "");
+  }
+
+  /* ---------- preferenze ---------- */
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREF_KEY, JSON.stringify({
+        mount: S.mount, invRoll: S.invRoll, invPitch: S.invPitch, quatInv: S.quatInv, smooth: S.smooth, paint: S.paint
+      }));
+    } catch (e) { /* storage non disponibile */ }
+  }
+  function loadPrefs() {
+    try {
+      var p = JSON.parse(localStorage.getItem(PREF_KEY) || "null");
+      if (!p) return;
+      if (MOUNTS[p.mount]) S.mount = p.mount;
+      S.invRoll = !!p.invRoll; S.invPitch = !!p.invPitch; S.quatInv = !!p.quatInv;
+      if (typeof p.smooth === "number" && p.smooth >= 0 && p.smooth <= 0.9) S.smooth = p.smooth;
+      if (typeof p.paint === "string" && /^#[0-9a-fA-F]{6}$/.test(p.paint)) S.paint = p.paint;
+    } catch (e) { /* ignora */ }
+  }
+  function syncControls() {
+    $("mount").value = S.mount;
+    $("type").value = S.type;
+    $("invRoll").checked = S.invRoll;
+    $("invPitch").checked = S.invPitch;
+    $("quatInv").checked = S.quatInv;
+    $("smooth").value = Math.round(S.smooth * 100);
+    $("smoothLbl").textContent = Math.round(S.smooth * 100) + "%";
+  }
+
+  /* ---------- CSV ---------- */
+  function parseCSV(text) {
+    var lines = text.split(/\r?\n/).filter(function (l) { return l.trim().length; });
+    if (lines.length < 3) throw new Error("Il file è vuoto o troppo corto.");
+    var sep = lines[0].indexOf(",") >= 0 ? "," : (lines[0].indexOf(";") >= 0 ? ";" : "\t");
+    var head = lines[0].split(sep).map(function (h) { return h.replace(/^["']|["']$/g, "").trim().toLowerCase(); });
+    var ix = function (n) { return head.indexOf(n); };
+    var names = ["x", "y", "z", "qx", "qy", "qz", "qw"];
+    var cols = {}, any = false;
+    names.forEach(function (n) { cols[n] = ix(n) >= 0 ? [] : null; if (cols[n]) any = true; });
+    if (!any) throw new Error("Colonne non riconosciute. Servono x, y, z (Gravity.csv) oppure qx, qy, qz, qw (Orientation.csv).");
+    var tIdx = ix("seconds_elapsed"), tMode = "s";
+    if (tIdx < 0) { tIdx = ix("time"); tMode = "time"; }
+    var t = [];
+    for (var i = 1; i < lines.length; i++) {
+      var parts = lines[i].split(sep);
+      var row = {}, ok = true;
+      for (var k = 0; k < names.length; k++) {
+        var n = names[k];
+        if (cols[n]) {
+          var v = parseFloat(parts[ix(n)]);
+          if (!isFinite(v)) { ok = false; break; }
+          row[n] = v;
+        }
+      }
+      if (!ok) continue;
+      var tv = tIdx >= 0 ? parseFloat(parts[tIdx]) : (t.length / 50);
+      if (!isFinite(tv)) continue;
+      t.push(tv);
+      for (var j = 0; j < names.length; j++) if (cols[names[j]]) cols[names[j]].push(row[names[j]]);
+    }
+    if (t.length < 3) throw new Error("Non ho trovato abbastanza righe valide.");
+    if (tMode === "time") {
+      var f = Math.abs(t[0]);
+      var div = f > 1e17 ? 1e9 : (f > 1e14 ? 1e6 : (f > 1e11 ? 1e3 : 1));
+      t = t.map(function (v) { return v / div; });
+    }
+    var t0 = t[0];
+    cols.t = t.map(function (v) { return v - t0; });
+    return cols;
+  }
+
+  /* ---------- zip (anche zip64, come quelli di Sensor Logger) ---------- */
+  function zipIndex(buf) {
+    var dv = new DataView(buf), u8 = new Uint8Array(buf), i = buf.byteLength - 22;
+    while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--;
+    if (i < 0) throw new Error("Lo zip non è valido.");
+    var n = dv.getUint16(i + 10, true), p = dv.getUint32(i + 16, true), files = {};
+    for (var k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      var nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      var name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+      var cs = dv.getUint32(p + 20, true), us = dv.getUint32(p + 24, true), lh = dv.getUint32(p + 42, true);
+      var q = p + 46 + nl, qEnd = q + el;
+      while (q + 4 <= qEnd) {
+        var id = dv.getUint16(q, true), sz = dv.getUint16(q + 2, true), o = q + 4;
+        if (id === 1) {
+          var rd64 = function () { var v = dv.getUint32(o, true) + dv.getUint32(o + 4, true) * 4294967296; o += 8; return v; };
+          if (us === 0xFFFFFFFF) us = rd64();
+          if (cs === 0xFFFFFFFF) cs = rd64();
+          if (lh === 0xFFFFFFFF) lh = rd64();
+        }
+        q += 4 + sz;
+      }
+      files[name.split("/").pop().toLowerCase()] = { method: dv.getUint16(p + 10, true), csize: cs, lho: lh };
+      p += 46 + nl + el + cl;
+    }
+    return files;
+  }
+  async function zipText(buf, f) {
+    var dv = new DataView(buf);
+    var start = f.lho + 30 + dv.getUint16(f.lho + 26, true) + dv.getUint16(f.lho + 28, true);
+    var data = new Uint8Array(buf, start, f.csize);
+    if (f.method === 0) return new TextDecoder().decode(data);
+    if (f.method !== 8 || typeof DecompressionStream === "undefined")
+      throw new Error("Il browser non riesce ad aprire lo zip: estrai i file e carica Gravity.csv o Orientation.csv.");
+    var stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  }
+  async function loadZip(buf, name) {
+    var files = zipIndex(buf);
+    var gf = files["gravity.csv"], of = files["orientation.csv"];
+    if (!gf && !of) throw new Error("Nello zip non trovo Gravity.csv né Orientation.csv.");
+    var base = gf ? parseCSV(await zipText(buf, gf)) : null;
+    var ori = of ? parseCSV(await zipText(buf, of)) : null;
+    if (base && ori && base.t.length === ori.t.length) {
+      base.qx = ori.qx; base.qy = ori.qy; base.qz = ori.qz; base.qw = ori.qw;
+    }
+    setData(base || ori, name);
+  }
+
+  /* ---------- angoli ---------- */
+  function rot(qx, qy, qz, qw, vx, vy, vz) {
+    var tx = 2 * (qy * vz - qz * vy), ty = 2 * (qz * vx - qx * vz), tz = 2 * (qx * vy - qy * vx);
+    return [vx + qw * tx + (qy * tz - qz * ty), vy + qw * ty + (qz * tx - qx * tz), vz + qw * tz + (qx * ty - qy * tx)];
+  }
+  function chooseKind(d) {
+    var hasQ = !!(d.qx && d.qy && d.qz && d.qw), hasG = !!(d.x && d.y && d.z);
+    var kind = S.type === "auto" ? (hasQ ? "q" : (hasG ? "g" : null)) : S.type;
+    if (kind === "q" && !hasQ) throw new Error("Questo file non ha le colonne qx, qy, qz, qw.");
+    if (kind === "g" && !hasG) throw new Error("Questo file non ha le colonne x, y, z.");
+    if (!kind) throw new Error("Colonne non riconosciute.");
+    return kind;
+  }
+  function recompute() {
+    var d = S.data;
+    if (!d) return null;
+    var kind = chooseKind(d);
+    var n = d.t.length, m = MOUNTS[S.mount];
+    var roll = new Float32Array(n), pitch = new Float32Array(n);
+    for (var i = 0; i < n; i++) {
+      var g;
+      if (kind === "q") {
+        var qx = d.qx[i], qy = d.qy[i], qz = d.qz[i], qw = d.qw[i];
+        if (!S.quatInv) { qx = -qx; qy = -qy; qz = -qz; }
+        g = rot(qx, qy, qz, qw, 0, 0, -1);
+      } else {
+        g = [d.x[i], d.y[i], d.z[i]];
+      }
+      var a = anglesFromG(g, m);
+      roll[i] = a[0];
+      pitch[i] = a[1];
+    }
+    S.roll = roll; S.pitch = pitch;
+    return kind;
+  }
+  // Rollio e beccheggio (gradi) da un vettore gravità nelle coordinate del telefono
+  // (x verso destra, y verso l’alto del telefono, z fuori dallo schermo; la gravità punta in basso).
+  function anglesFromG(g, m) {
+    m = m || MOUNTS[S.mount];
+    var nn = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) || 1;
+    var r = (g[0] * m.R[0] + g[1] * m.R[1] + g[2] * m.R[2]) / nn;
+    var f = (g[0] * m.F[0] + g[1] * m.F[1] + g[2] * m.F[2]) / nn;
+    var u = Math.sqrt(Math.max(0, 1 - r * r - f * f));
+    var ro = Math.atan2(r, Math.sqrt(f * f + u * u)) / D2R;
+    var pi = Math.atan2(-f, Math.sqrt(r * r + u * u)) / D2R;
+    return [S.invRoll ? -ro : ro, S.invPitch ? -pi : pi];
+  }
+
+  /* ---------- sensori dal vivo (iPhone in Safari) ---------- */
+  var BLOCKED_MSG = "La pagina non riceve dati dai sensori. Dentro l’app Claude sono bloccati: apri la versione indipendente della pagina in Safari.";
+  function onOrientation(e) {
+    if (e.beta == null || e.gamma == null) return;
+    var b = e.beta * D2R, c = e.gamma * D2R;
+    // Gravità nelle coordinate del telefono ricavata da beta e gamma (alpha, la bussola, non serve).
+    S.liveG = [Math.sin(c) * Math.cos(b), -Math.sin(b), -Math.cos(c) * Math.cos(b)];
+    S.liveCount++;
+  }
+  function syncLive() {
+    var b = $("liveBtn");
+    b.textContent = S.live ? "Ferma sensori" : "Sensori dal vivo";
+    b.setAttribute("aria-pressed", S.live ? "true" : "false");
+    if (S.live) { $("zeroBtn").disabled = false; $("unzeroBtn").disabled = false; }
+    else enableControls(!!S.data);
+  }
+  function stopLive(msg, isError) {
+    if (!S.live) return;
+    window.removeEventListener("deviceorientation", onOrientation);
+    S.live = false; S.liveG = null;
+    try { if (S.wake) S.wake.release(); } catch (e) { /* ignora */ }
+    S.wake = null;
+    syncLive();
+    if (msg) setStatus(msg, isError);
+  }
+  function startLive() {
+    if (typeof DeviceOrientationEvent === "undefined") {
+      setStatus("Questo browser non dà accesso ai sensori di movimento.", true);
+      return;
+    }
+    var begin = function () {
+      S.live = true; S.liveG = null; S.liveCount = 0;
+      S.playing = false; syncPlay();
+      S.zr = 0; S.zp = 0;
+      window.addEventListener("deviceorientation", onOrientation);
+      syncLive();
+      setStatus("Sensori dal vivo attivi. Tieni il telefono fermo nella sua posizione e premi «Azzera qui» in Impostazioni.", false);
+      try {
+        if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { S.wake = w; }).catch(function () {});
+      } catch (e) { /* schermo senza blocco */ }
+      setTimeout(function () {
+        if (S.live && S.liveCount === 0) stopLive(BLOCKED_MSG, true);
+      }, 3000);
+    };
+    // Su iPhone il permesso va chiesto direttamente dal tocco sul pulsante.
+    if (typeof DeviceOrientationEvent.requestPermission === "function") {
+      DeviceOrientationEvent.requestPermission().then(function (res) {
+        if (res === "granted") begin();
+        else setStatus("Accesso ai sensori negato. Ricarica la pagina, tocca di nuovo «Sensori dal vivo» e scegli Consenti.", true);
+      }).catch(function () { setStatus(BLOCKED_MSG, true); });
+    } else {
+      begin();
+    }
+  }
+  function sample(t) {
+    var ts = S.data.t, n = ts.length;
+    if (t <= ts[0]) return [S.roll[0], S.pitch[0]];
+    if (t >= ts[n - 1]) return [S.roll[n - 1], S.pitch[n - 1]];
+    var lo = 0, hi = n - 1;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+    var f = (t - ts[lo]) / ((ts[hi] - ts[lo]) || 1);
+    return [S.roll[lo] + (S.roll[hi] - S.roll[lo]) * f, S.pitch[lo] + (S.pitch[hi] - S.pitch[lo]) * f];
+  }
+
+  /* ---------- scena 3D ---------- */
+  var has3D = typeof THREE !== "undefined";
+  var view = $("view");
+  var renderer, scene, camera, pivot, ringMat, frontMat;
+  var cam = { az: 0.75, el: 0.32, r: 7.4, taz: 0.75, tel: 0.32, tr: 7.4 };
+  var vG, qAtt, qYaw, DOWN, UP;
+
+  function buildPanda() {
+    var car = new THREE.Group();
+    var M = function (o) { return new THREE.MeshStandardMaterial(o); };
+    var red = M({ color: 0xB8191E, roughness: 0.45, metalness: 0.15 });
+    S.redMat = red;
+    var plastic = M({ color: 0x2E2F31, roughness: 0.85 });
+    var glass = M({ color: 0x1A242C, roughness: 0.15, metalness: 0.4 });
+    var tyre = M({ color: 0x151515, roughness: 0.9 });
+    var hub = M({ color: 0xB9BCBF, roughness: 0.35, metalness: 0.6 });
+    var lamp = M({ color: 0xE8ECEF, roughness: 0.2, emissive: 0x222222 });
+    var tail = M({ color: 0xA3121A, roughness: 0.3, emissive: 0x200000 });
+    var amber = M({ color: 0xE08A12, roughness: 0.3 });
+    var plate = M({ color: 0xF2F2F2, roughness: 0.6 });
+
+    function box(w, h, d, mat, x, y, z, rz) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      if (rz) m.rotation.z = rz;
+      car.add(m);
+      return m;
+    }
+    var A = 0.2213; // apertura dei passaruota sotto il centro ruota
+
+    // Scocca: profilo laterale estruso (x verso il muso, y in alto, z verso destra)
+    var s = new THREE.Shape();
+    s.moveTo(1.69, 0.22);
+    s.lineTo(1.69, 0.72);
+    s.lineTo(1.63, 0.79);
+    s.lineTo(0.98, 0.90);
+    s.lineTo(-1.62, 0.96);
+    s.lineTo(-1.69, 0.92);
+    s.lineTo(-1.69, 0.22);
+    s.lineTo(-1.392, 0.22);
+    s.absarc(-1.08, 0.29, 0.32, Math.PI + A, -A, true);
+    s.lineTo(0.768, 0.22);
+    s.absarc(1.08, 0.29, 0.32, Math.PI + A, -A, true);
+    s.lineTo(1.69, 0.22);
+    var bodyGeo = new THREE.ExtrudeGeometry(s, { depth: 1.40, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 16 });
+    bodyGeo.translate(0, 0, -0.70);
+    car.add(new THREE.Mesh(bodyGeo, red));
+
+    // Abitacolo vetrato, leggermente rientrato sui fianchi
+    var g = new THREE.Shape();
+    g.moveTo(0.98, 0.90);
+    g.lineTo(0.55, 1.39);
+    g.lineTo(-1.53, 1.39);
+    g.lineTo(-1.63, 0.96);
+    g.lineTo(0.98, 0.90);
+    var glassGeo = new THREE.ExtrudeGeometry(g, { depth: 1.28, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
+    glassGeo.translate(0, 0, -0.64);
+    car.add(new THREE.Mesh(glassGeo, glass));
+
+    // Tetto piatto e montanti
+    box(2.12, 0.05, 1.34, red, -0.49, 1.43, 0);
+    var aAng = Math.atan2(1.39 - 0.90, 0.55 - 0.98);
+    [-1, 1].forEach(function (sd) {
+      box(0.66, 0.055, 0.04, red, 0.765, 1.145, sd * 0.655, aAng);   // montante anteriore
+      box(0.09, 0.45, 0.04, red, -0.28, 1.17, sd * 0.655);          // montante centrale
+      box(0.18, 0.45, 0.04, red, -1.45, 1.17, sd * 0.655);          // montante posteriore
+      box(0.012, 0.55, 0.006, plastic, -0.30, 0.66, sd * 0.733);    // giunta della porta
+      box(0.12, 0.03, 0.02, plastic, -0.42, 0.84, sd * 0.736);      // maniglia
+      box(1.52, 0.16, 0.02, plastic, 0, 0.32, sd * 0.738);          // fascia laterale
+      box(0.10, 0.08, 0.10, plastic, 0.90, 0.98, sd * 0.80);        // specchietto
+    });
+
+    // Paraurti in plastica
+    box(0.12, 0.24, 1.50, plastic, 1.72, 0.36, 0);
+    box(0.12, 0.24, 1.50, plastic, -1.72, 0.36, 0);
+
+    // Frontale: fari rettangolari, griglia, frecce, targa
+    [-1, 1].forEach(function (sd) {
+      box(0.02, 0.13, 0.26, lamp, 1.725, 0.64, sd * 0.52);
+      box(0.03, 0.06, 0.14, amber, 1.785, 0.40, sd * 0.55);
+      box(0.02, 0.22, 0.16, tail, -1.725, 0.60, sd * 0.58);
+      box(0.021, 0.06, 0.16, amber, -1.727, 0.75, sd * 0.58);
+    });
+    box(0.02, 0.13, 0.70, plastic, 1.722, 0.64, 0);
+    [0.61, 0.645, 0.68].forEach(function (y) { box(0.024, 0.012, 0.66, hub, 1.726, y, 0); });
+    box(0.02, 0.10, 0.42, plate, 1.79, 0.34, 0);
+    box(0.02, 0.10, 0.42, plate, -1.73, 0.62, 0);
+
+    // Ruote da 13" con coppette
+    var tyreGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.17, 24);
+    var hubGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.02, 20);
+    [-1.08, 1.08].forEach(function (x) {
+      [-1, 1].forEach(function (sd) {
+        var t = new THREE.Mesh(tyreGeo, tyre);
+        t.rotation.x = Math.PI / 2; t.position.set(x, 0.29, sd * 0.63); car.add(t);
+        var h = new THREE.Mesh(hubGeo, hub);
+        h.rotation.x = Math.PI / 2; h.position.set(x, 0.29, sd * 0.72); car.add(h);
+      });
+    });
+    return car;
+  }
+
+  function buildLevelRing() {
+    ringMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+    frontMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+    ringMat.toneMapped = false; frontMat.toneMapped = false;
+    var grp = new THREE.Group();
+    var ring = new THREE.Mesh(new THREE.RingGeometry(2.45, 2.49, 96), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    grp.add(ring);
+    for (var a = 0; a < 360; a += 15) {
+      var long = a % 45 === 0, len = long ? 0.2 : 0.1;
+      var tg = new THREE.Group();
+      tg.rotation.y = a * D2R;
+      var tick = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.025), ringMat);
+      tick.rotation.x = -Math.PI / 2;
+      tick.position.x = 2.49 + len / 2;
+      tg.add(tick);
+      grp.add(tg);
+    }
+    var tri = new THREE.Shape();
+    tri.moveTo(2.95, 0); tri.lineTo(2.72, 0.12); tri.lineTo(2.72, -0.12); tri.lineTo(2.95, 0);
+    var triMesh = new THREE.Mesh(new THREE.ShapeGeometry(tri), frontMat);
+    triMesh.rotation.x = -Math.PI / 2;
+    grp.add(triMesh);
+    S.ring = grp;
+    scene.add(grp);
+  }
+
+  function applyTheme() {
+    if (!has3D) return;
+    var cs = getComputedStyle(document.documentElement);
+    var glassC = cs.getPropertyValue("--glass").trim() || "#BBC2A6";
+    var inkC = cs.getPropertyValue("--ink").trim() || "#1E2318";
+    scene.background = new THREE.Color(glassC).convertSRGBToLinear();
+    ringMat.color.set(inkC).convertSRGBToLinear();
+    frontMat.color.set(inkC).convertSRGBToLinear();
+  }
+
+  function resize() {
+    if (!has3D) return;
+    var w = view.clientWidth, h = view.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  function init3D() {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    view.insertBefore(renderer.domElement, view.firstChild);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(32, 4 / 3, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.35));
+    var sun = new THREE.DirectionalLight(0xffffff, 0.85); sun.position.set(4, 6, 3); scene.add(sun);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(-4, 2, -3); scene.add(fill);
+    pivot = new THREE.Group();
+    scene.add(pivot);
+    var car = buildPanda();
+    car.position.y = -0.74; // centro di rotazione a metà altezza dell’auto
+    S.simpleCar = car;
+    showCar(car);
+    applyPaint();
+    buildEnvironment();
+    buildLevelRing();
+    vG = new THREE.Vector3(); qAtt = new THREE.Quaternion(); qYaw = new THREE.Quaternion();
+    DOWN = new THREE.Vector3(0, -1, 0); UP = new THREE.Vector3(0, 1, 0);
+    applyTheme();
+    resize();
+    bindOrbit(renderer.domElement);
+    S.needCapture = true;
+  }
+
+  // Assetto da rollio e beccheggio (gradi). L’imbardata è predisposta ma per ora resta a zero.
+  function setAttitude(rollDeg, pitchDeg, yawDeg) {
+    var gR = Math.sin(rollDeg * D2R), gF = -Math.sin(pitchDeg * D2R);
+    var s2 = gR * gR + gF * gF;
+    if (s2 > 1) { var k = 1 / Math.sqrt(s2); gR *= k; gF *= k; s2 = 1; }
+    vG.set(gF, -Math.sqrt(1 - s2), gR).normalize();
+    qAtt.setFromUnitVectors(vG, DOWN);
+    if (yawDeg) { qYaw.setFromAxisAngle(UP, -yawDeg * D2R); qAtt.premultiply(qYaw); }
+    pivot.quaternion.copy(qAtt);
+  }
+
+  /* ---------- modello .glb ---------- */
+  function buildEnvironment() {
+    try {
+      var c = document.createElement("canvas"); c.width = 512; c.height = 256;
+      var g = c.getContext("2d");
+      var grd = g.createLinearGradient(0, 0, 0, 256);
+      grd.addColorStop(0, "#e9f1fa"); grd.addColorStop(0.5, "#b9c3cc");
+      grd.addColorStop(0.5, "#6b6a64"); grd.addColorStop(1, "#2e2d2a");
+      g.fillStyle = grd; g.fillRect(0, 0, 512, 256);
+      g.fillStyle = "#ffffff"; g.fillRect(60, 40, 120, 30); g.fillRect(330, 28, 90, 40);
+      var tex = new THREE.CanvasTexture(c);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.encoding = THREE.sRGBEncoding;
+      var pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromEquirectangular(tex).texture;
+      pm.dispose(); tex.dispose();
+    } catch (e) { /* senza riflessi */ }
+  }
+  function idb(op, key, val) {
+    return new Promise(function (resolve, reject) {
+      var rq = indexedDB.open("panda-3d", 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore("kv"); };
+      rq.onerror = function () { reject(rq.error); };
+      rq.onsuccess = function () {
+        var db = rq.result, tx = db.transaction("kv", op === "get" ? "readonly" : "readwrite"), st = tx.objectStore("kv");
+        var r = op === "get" ? st.get(key) : (op === "set" ? st.put(val, key) : st.delete(key));
+        tx.oncomplete = function () { db.close(); resolve(r.result); };
+        tx.onerror = function () { db.close(); reject(tx.error); };
+      };
+    });
+  }
+  // Cambia il colore della vernice: nel modello di Cyberpandino è il materiale "Red Paint".
+  function applyPaint() {
+    var col = new THREE.Color(S.paint).convertSRGBToLinear();
+    if (S.redMat) S.redMat.color.copy(col);
+    if (S.model) {
+      S.model.traverse(function (o) {
+        if (!o.isMesh) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) {
+          if (m && m.name === "Red Paint") m.color.copy(col);
+        });
+      });
+    }
+    S.needCapture = true;
+  }
+  function syncPaintUI() {
+    Array.prototype.forEach.call(document.querySelectorAll(".sw"), function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-c").toLowerCase() === S.paint.toLowerCase() ? "true" : "false");
+    });
+    $("paintPick").value = S.paint;
+  }
+  function setPaint(c) {
+    S.paint = c;
+    if (has3D) applyPaint();
+    syncPaintUI();
+    savePrefs();
+  }
+  function showCar(obj) {
+    if (S.carObj) pivot.remove(S.carObj);
+    S.carObj = obj;
+    pivot.add(obj);
+    S.needCapture = true;
+  }
+  function centerOf(root, name) {
+    var o = root.getObjectByName(name);
+    if (!o) return null;
+    return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+  }
+  // Vettore (sul piano orizzontale) che va dal posteriore al muso del modello.
+  function frontVector(root) {
+    root.updateMatrixWorld(true);
+    var f = centerOf(root, "Front_Bumper") || centerOf(root, "Grille");
+    var r = centerOf(root, "Rear_Bumper") || centerOf(root, "Boot");
+    if (f && r) {
+      var v = f.sub(r); v.y = 0;
+      if (v.lengthSq() > 1e-9) return v.normalize();
+    }
+    var sz = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+    return sz.x > sz.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+  }
+  // Orienta il modello (muso verso +x, alto verso +y), lo scala a 3,5 unità e ne mette il centro nell’origine.
+  function fitModel() {
+    if (!S.model || !pivot) return;
+    var holder = new THREE.Group();
+    holder.add(S.model);
+    var fv = frontVector(S.model);
+    holder.rotation.y = Math.atan2(fv.z, fv.x) + (S.flip ? Math.PI : 0);
+    holder.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(holder);
+    holder.scale.setScalar(3.5 / (box.getSize(new THREE.Vector3()).x || 1));
+    holder.updateMatrixWorld(true);
+    box.setFromObject(holder);
+    holder.position.sub(box.getCenter(new THREE.Vector3()));
+    S.holder = holder;
+    showCar(holder);
+    applyPaint();
+  }
+  // Nel file i vetri hanno la trasparenza nel colore ma il materiale è opaco: li rendo davvero trasparenti.
+  function tuneModel(root) {
+    root.traverse(function (o) {
+      if (!o.isMesh) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) {
+        if (!m || m.opacity >= 1) return;
+        m.transparent = true;
+        m.depthWrite = false;
+        if (m.name === "Material #175") { m.color.setRGB(0.03, 0.04, 0.05); m.opacity = 0.55; m.roughness = 0.08; }
+        m.needsUpdate = true;
+      });
+    });
+  }
+  function loadModelBuffer(buf, name, save) {
+    if (!has3D || typeof THREE.GLTFLoader === "undefined") {
+      setStatus("Non riesco a caricare il lettore dei modelli 3D. Controlla la connessione e ricarica la pagina.", true);
+      return;
+    }
+    setStatus("Carico il modello, può richiedere qualche secondo.", false);
+    try {
+      new THREE.GLTFLoader().parse(buf, "", function (gltf) {
+        try {
+          S.model = gltf.scene;
+          tuneModel(S.model);
+          fitModel();
+          $("simpleBtn").hidden = false;
+          setStatus(name + ": modello caricato.", false);
+          if (save && window.indexedDB) {
+            idb("set", "model", buf).catch(function () { /* salvataggio non riuscito */ });
+          }
+        } catch (err) { setStatus("Il modello non si può mostrare: " + err.message, true); }
+      }, function (err) {
+        setStatus("Non riesco a leggere il modello: " + ((err && err.message) || "file non valido") + ".", true);
+      });
+    } catch (err) {
+      setStatus("Non riesco a leggere il modello: " + err.message + ".", true);
+    }
+  }
+
+  /* ---------- inclinometri 2D ricavati dal modello ---------- */
+  function buildTicks(id) {
+    var s = "";
+    for (var a = -45; a <= 45; a += 5) {
+      var major = a % 15 === 0;
+      var r1 = major ? 79 : 84, r2 = 90, rad = a * Math.PI / 180;
+      s += '<line class="tick' + (major ? " major" : "") + '" x1="' + (100 + r1 * Math.sin(rad)).toFixed(1) +
+           '" y1="' + (100 - r1 * Math.cos(rad)).toFixed(1) + '" x2="' + (100 + r2 * Math.sin(rad)).toFixed(1) +
+           '" y2="' + (100 - r2 * Math.cos(rad)).toFixed(1) + '"/>';
+    }
+    $(id).innerHTML = s;
+  }
+  function setImg(el, url) {
+    el.setAttribute("href", url);
+    el.setAttributeNS("http://www.w3.org/1999/xlink", "href", url);
+  }
+  // Fotografa il modello attuale (stessa vernice) da dietro e di lato, con vista ortogonale e sfondo trasparente.
+  // L’immagine è quadrata e il centro del modello è al centro: ruotandola si ruota l’auto attorno al suo centro.
+  function captureViews() {
+    if (!has3D || !renderer || !S.carObj) return;
+    var SZ = 768;
+    var views = [
+      { k: "rear", hw: 200 / 66 / 2, pos: [-12, 0, 0] },   // da dietro: la destra dell’auto è a destra
+      { k: "side", hw: 200 / 42 / 2, pos: [0, 0, -12] }    // di lato: il muso è a sinistra
+    ];
+    var prevBg = scene.background, prevQ = pivot.quaternion.clone();
+    var prevRing = S.ring ? S.ring.visible : true;
+    var prevPR = renderer.getPixelRatio();
+    var prevClear = new THREE.Color(); renderer.getClearColor(prevClear);
+    var prevAlpha = renderer.getClearAlpha();
+    var out = {};
+    try {
+      scene.background = null;
+      renderer.setClearColor(0x000000, 0);
+      pivot.quaternion.identity();
+      if (S.ring) S.ring.visible = false;
+      renderer.setPixelRatio(1);
+      renderer.setSize(SZ, SZ, false);
+      views.forEach(function (v) {
+        var cam2 = new THREE.OrthographicCamera(-v.hw, v.hw, v.hw, -v.hw, 0.1, 40);
+        cam2.position.set(v.pos[0], v.pos[1], v.pos[2]);
+        cam2.lookAt(0, 0, 0);
+        var key = new THREE.DirectionalLight(0xffffff, 0.9);
+        key.position.set(v.pos[0] * 0.5, 6, v.pos[2] * 0.5);
+        scene.add(key);
+        renderer.render(scene, cam2);
+        scene.remove(key);
+        var c = document.createElement("canvas"); c.width = SZ; c.height = SZ;
+        c.getContext("2d").drawImage(renderer.domElement, 0, 0);
+        out[v.k] = c.toDataURL("image/png");
+      });
+    } catch (err) {
+      out = {};
+    } finally {
+      pivot.quaternion.copy(prevQ);
+      if (S.ring) S.ring.visible = prevRing;
+      scene.background = prevBg;
+      renderer.setClearColor(prevClear, prevAlpha);
+      renderer.setPixelRatio(prevPR);
+      resize();
+    }
+    if (out.rear) setImg($("imgRear"), out.rear);
+    if (out.side) setImg($("imgSide"), out.side);
+  }
+
+  /* ---------- vista orbitale ---------- */
+  var VIEWS = { q: { az: 0.75, el: 0.32 }, f: { az: 0, el: 0 }, s: { az: -Math.PI / 2, el: 0 }, t: { az: 0, el: 1.5 } };
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function pressView(key) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-view") === key ? "true" : "false");
+    });
+  }
+  function goView(key) {
+    var v = VIEWS[key];
+    var tau = Math.PI * 2;
+    cam.taz = v.az + tau * Math.round((cam.az - v.az) / tau);
+    cam.tel = v.el;
+    pressView(key);
+  }
+  function bindOrbit(el) {
+    var ptrs = {}, lastDist = 0;
+    el.addEventListener("pointerdown", function (e) {
+      el.setPointerCapture(e.pointerId);
+      ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    });
+    el.addEventListener("pointermove", function (e) {
+      var p = ptrs[e.pointerId];
+      if (!p) return;
+      var ids = Object.keys(ptrs);
+      if (ids.length === 1) {
+        cam.taz -= (e.clientX - p.x) * 0.008;
+        cam.tel = clamp(cam.tel + (e.clientY - p.y) * 0.006, -0.3, 1.5);
+        pressView(null);
+      }
+      p.x = e.clientX; p.y = e.clientY;
+      if (ids.length === 2) {
+        var a = ptrs[ids[0]], b = ptrs[ids[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (lastDist && d) cam.tr = clamp(cam.tr * lastDist / d, 4, 14);
+        lastDist = d;
+      }
+    });
+    var end = function (e) { delete ptrs[e.pointerId]; lastDist = 0; };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    el.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      cam.tr = clamp(cam.tr * (1 + e.deltaY * 0.001), 4, 14);
+    }, { passive: false });
+  }
+  function updateCamera() {
+    cam.az += (cam.taz - cam.az) * 0.18;
+    cam.el += (cam.tel - cam.el) * 0.18;
+    cam.r += (cam.tr - cam.r) * 0.18;
+    var c = Math.cos(cam.el);
+    camera.position.set(cam.r * c * Math.cos(cam.az), cam.r * Math.sin(cam.el), cam.r * c * Math.sin(cam.az));
+    camera.lookAt(0, 0, 0);
+  }
+
+  /* ---------- ciclo principale ---------- */
+  function fmt1(v) { return Math.abs(v).toFixed(1).replace(".", ","); }
+  function fmtT(v) { return v.toFixed(1).replace(".", ","); }
+  function setText(id, val) { if (shown[id] !== val) { shown[id] = val; $(id).textContent = val; } }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    if (S.playing && S.data) {
+      S.t += dt * S.speed;
+      if (S.t >= S.dur) { S.t = S.dur; S.playing = false; syncPlay(); }
+    }
+    var tr = 0, tp = 0;
+    if (S.live) {
+      if (S.liveG) { var a = anglesFromG(S.liveG); tr = a[0] - S.zr; tp = a[1] - S.zp; }
+    } else if (S.data && S.roll) { var s = sample(S.t); tr = s[0] - S.zr; tp = s[1] - S.zp; }
+    var k = Math.pow(S.smooth, dt * 60);
+    S.sr = tr + (S.sr - tr) * k;
+    S.sp = tp + (S.sp - tp) * k;
+
+    setText("rollNum", fmt1(S.sr) + "°");
+    setText("rollDir", Math.abs(S.sr) < 0.5 ? "in piano" : (S.sr > 0 ? "inclinata a destra" : "inclinata a sinistra"));
+    setText("pitchNum", fmt1(S.sp) + "°");
+    setText("pitchDir", Math.abs(S.sp) < 0.5 ? "in piano" : (S.sp > 0 ? "muso in su" : "muso in giù"));
+    if (S.data && !S.dragging) $("scrub").value = S.dur ? Math.round(S.t / S.dur * 1000) : 0;
+    setText("timeLbl", S.live ? "dal vivo" : fmtT(S.t) + " / " + fmtT(S.dur) + " s");
+
+    $("gR").setAttribute("transform", "rotate(" + S.sr.toFixed(2) + " 100 100)");
+    $("gS").setAttribute("transform", "rotate(" + S.sp.toFixed(2) + " 100 100)");
+
+    if (has3D) {
+      if (S.needCapture) { S.needCapture = false; captureViews(); }
+      setAttitude(S.sr, S.sp, 0);
+      updateCamera();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function syncPlay() {
+    var b = $("playBtn");
+    b.textContent = S.playing ? "Pausa" : "Avvia";
+    b.setAttribute("aria-pressed", S.playing ? "true" : "false");
+  }
+  function enableControls(on) {
+    ["playBtn", "scrub", "zeroBtn", "unzeroBtn"].forEach(function (id) { $(id).disabled = !on; });
+  }
+
+  function setData(cols, name) {
+    stopLive();
+    S.data = cols;
+    S.dur = cols.t[cols.t.length - 1] || 0;
+    S.zr = 0; S.zp = 0; S.t = 0; S.sr = 0; S.sp = 0;
+    var kind = recompute();
+    enableControls(true);
+    S.playing = true; syncPlay();
+    setStatus(name + ": " + fmtT(S.dur) + " s, " + cols.t.length + " campioni, dati di tipo " +
+      (kind === "q" ? "quaternione." : "gravità o accelerometro."), false);
+  }
+
+  function makeDemo() {
+    var fs = 50, T = 60, n = T * fs;
+    var t = [], x = [], y = [], z = [];
+    function env(tt, a, b) { return (tt < a || tt > b) ? 0 : Math.sin(Math.PI * (tt - a) / (b - a)); }
+    for (var i = 0; i < n; i++) {
+      var tt = i / fs;
+      var roll = 30 * env(tt, 5, 15) * Math.sin(2 * Math.PI * (tt - 5) / 5) +
+                 22 * env(tt, 32, 56) * Math.sin(2 * Math.PI * (tt - 32) / 6);
+      var pitch = 25 * env(tt, 17, 27) * Math.sin(2 * Math.PI * (tt - 17) / 5) +
+                  15 * env(tt, 32, 56) * Math.sin(2 * Math.PI * (tt - 32) / 4);
+      var gR = Math.sin(roll * D2R), gF = -Math.sin(pitch * D2R);
+      var gU = -Math.sqrt(Math.max(0, 1 - gR * gR - gF * gF));
+      t.push(tt);
+      x.push(gR + (Math.random() - 0.5) * 0.006);
+      y.push(gU + (Math.random() - 0.5) * 0.006);
+      z.push(-gF + (Math.random() - 0.5) * 0.006);
+    }
+    return { t: t, x: x, y: y, z: z, qx: null, qy: null, qz: null, qw: null };
+  }
+
+  /* ---------- eventi ---------- */
+  $("loadBtn").addEventListener("click", function () { $("file").click(); });
+  $("file").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    var isZip = /\.zip$/i.test(f.name);
+    rd.onload = function () {
+      if (isZip) {
+        loadZip(rd.result, f.name).catch(function (err) { setStatus(err.message, true); });
+        return;
+      }
+      try { setData(parseCSV(String(rd.result)), f.name); }
+      catch (err) { setStatus(err.message, true); }
+    };
+    rd.onerror = function () { setStatus("Non riesco a leggere il file.", true); };
+    if (isZip) rd.readAsArrayBuffer(f); else rd.readAsText(f);
+    e.target.value = "";
+  });
+  $("demoBtn").addEventListener("click", function () {
+    S.mount = "v"; S.invRoll = false; S.invPitch = false; S.quatInv = false; S.type = "auto";
+    syncControls();
+    setData(makeDemo(), "Demo");
+  });
+  $("playBtn").addEventListener("click", function () {
+    if (!S.data) return;
+    if (!S.playing && S.t >= S.dur) S.t = 0;
+    S.playing = !S.playing; syncPlay();
+  });
+  $("speed").addEventListener("change", function (e) { S.speed = parseFloat(e.target.value) || 1; });
+
+  var scrub = $("scrub");
+  scrub.addEventListener("pointerdown", function () { S.dragging = true; });
+  scrub.addEventListener("pointerup", function () { S.dragging = false; });
+  scrub.addEventListener("pointercancel", function () { S.dragging = false; });
+  scrub.addEventListener("input", function () { S.t = scrub.value / 1000 * S.dur; });
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (b) {
+    b.addEventListener("click", function () { goView(b.getAttribute("data-view")); });
+  });
+
+  function settingsChanged() {
+    savePrefs();
+    if (!S.data) return;
+    try { recompute(); setStatus($("status").textContent, false); }
+    catch (err) { setStatus(err.message, true); }
+  }
+  $("type").addEventListener("change", function (e) { S.type = e.target.value; settingsChanged(); });
+  $("mount").addEventListener("change", function (e) { S.mount = e.target.value; settingsChanged(); });
+  $("invRoll").addEventListener("change", function (e) { S.invRoll = e.target.checked; settingsChanged(); });
+  $("invPitch").addEventListener("change", function (e) { S.invPitch = e.target.checked; settingsChanged(); });
+  $("quatInv").addEventListener("change", function (e) { S.quatInv = e.target.checked; settingsChanged(); });
+  $("smooth").addEventListener("input", function (e) {
+    S.smooth = parseInt(e.target.value, 10) / 100;
+    $("smoothLbl").textContent = e.target.value + "%";
+    savePrefs();
+  });
+  $("zeroBtn").addEventListener("click", function () {
+    if (S.live) {
+      if (!S.liveG) return;
+      var a = anglesFromG(S.liveG); S.zr = a[0]; S.zp = a[1];
+      setStatus("Livello azzerato sulla posizione attuale.", false);
+      return;
+    }
+    if (!S.data || !S.roll) return;
+    var s = sample(S.t); S.zr = s[0]; S.zp = s[1];
+    setStatus("Livello azzerato sulla posizione attuale.", false);
+  });
+  $("unzeroBtn").addEventListener("click", function () {
+    S.zr = 0; S.zp = 0;
+    setStatus("Azzeramento annullato.", false);
+  });
+
+  $("liveBtn").addEventListener("click", function () {
+    if (S.live) stopLive("Sensori dal vivo fermati.", false);
+    else startLive();
+  });
+  var framed = true;
+  try { framed = window.self !== window.top; } catch (e) { framed = true; }
+  $("liveNote").hidden = !framed;
+  $("playBtn").addEventListener("click", function () { if (S.live) stopLive(); }, true);
+
+  buildTicks("ticksR");
+  buildTicks("ticksS");
+  loadPrefs();
+  syncControls();
+  syncPaintUI();
+  syncPlay();
+  if (has3D) {
+    try { init3D(); }
+    catch (e) { has3D = false; setStatus("Non riesco ad avviare la grafica 3D su questo dispositivo.", true); }
+  } else {
+    setStatus("Non riesco a caricare la libreria 3D. Controlla la connessione e ricarica la pagina.", true);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".sw"), function (b) {
+    b.addEventListener("click", function () { setPaint(b.getAttribute("data-c")); });
+  });
+  $("paintPick").addEventListener("input", function (e) { setPaint(e.target.value); });
+  $("modelBtn").addEventListener("click", function () { $("modelFile").click(); });
+  $("modelFile").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () { loadModelBuffer(rd.result, f.name, true); };
+    rd.onerror = function () { setStatus("Non riesco a leggere il file.", true); };
+    rd.readAsArrayBuffer(f);
+    e.target.value = "";
+  });
+  $("simpleBtn").addEventListener("click", function () {
+    S.model = null; S.holder = null;
+    if (S.simpleCar) showCar(S.simpleCar);
+    $("simpleBtn").hidden = true;
+    if (window.indexedDB) idb("del", "model").catch(function () { /* ignora */ });
+    setStatus("Modello semplice attivo.", false);
+  });
+  $("flipModel").addEventListener("change", function (e) { S.flip = e.target.checked; fitModel(); });
+  if (has3D && window.indexedDB) {
+    idb("get", "model").then(function (buf) {
+      if (buf) loadModelBuffer(buf, "Modello salvato", false);
+    }).catch(function () { /* nessun modello salvato */ });
+  }
+
+  window.addEventListener("resize", resize);
+  try { new ResizeObserver(resize).observe(view); } catch (e) { /* ignora */ }
+  try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { /* ignora */ }
+  try { new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); } catch (e) { /* ignora */ }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
