@@ -77,17 +77,31 @@ body {
 .vchips .btn { flex: 1; min-height: 40px; padding: 4px 6px; font-size: 0.85rem; }
 .vchips .btn:not([aria-pressed="true"]) { background: var(--glass); }
 
-.strip, .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.cell { background: var(--glass); border: 2px solid var(--glass-edge); border-radius: 12px; padding: 6px 10px; display: flex; align-items: center; gap: 10px; min-width: 0; }
-.cell .lbl { display: block; font-size: 0.72rem; color: var(--ink-soft); line-height: 1.2; }
-.cell .big { font-size: 1.7rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cell .unit { font-size: 0.8rem; color: var(--ink-soft); font-weight: 500; }
-.compass { width: 46px; height: 46px; flex: none; }
+.strip, .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.cell { background: var(--glass); border: 2px solid var(--glass-edge); border-radius: 12px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cell .lbl { display: block; font-size: 0.72rem; color: var(--ink-soft); line-height: 1.2; white-space: nowrap; }
+.cell .big { font-size: 1.45rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cell .unit { font-size: 0.75rem; color: var(--ink-soft); font-weight: 500; }
+.compass { width: 34px; height: 34px; flex: none; }
 .cring { fill: none; stroke: var(--ink); stroke-width: 2; }
 .ctick { stroke: var(--ink-soft); stroke-width: 1.6; }
 .cnorth { fill: var(--alert); }
 .ctext { fill: var(--alert); font-size: 11px; font-weight: 600; text-anchor: middle; }
-.actions .btn { min-height: 48px; font-size: 1rem; padding: 8px 10px; }
+.actions .btn { min-height: 50px; font-size: 0.95rem; line-height: 1.15; padding: 4px 6px; }
+
+/* Schermata snella: niente 3D, inclinometri grandi uno sopra l’altro */
+body.compact #view { display: none; }
+body.compact .screen { grid-template-rows: auto 1fr auto auto; }
+body.compact .gauges { grid-template-columns: 1fr; align-content: space-evenly; }
+body.compact .gauge svg {
+  height: clamp(130px, calc(50vh - 180px), 300px);
+  height: clamp(130px, calc(50dvh - 180px - (env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)) / 2), 300px);
+}
+body.compact .read .num { font-size: 2.2rem; }
+body.compact .read .dir { font-size: 0.9rem; }
+body.compact .gname { font-size: 1.05rem; }
+body.compact .cell { padding: 10px 8px; }
+body.compact .cell .big { font-size: 1.6rem; }
 .more { margin-top: 6px; }
 
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
@@ -137,6 +151,9 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
 .read .dir { font-size: 0.72rem; color: var(--ink-soft); text-align: right; min-width: 0; }
 .tick { stroke: var(--ink-soft); stroke-width: 1.2; }
 .tick.major { stroke: var(--ink); stroke-width: 2.2; }
+.tick.limit { stroke: var(--alert); stroke-width: 2.6; }
+.tlab { fill: var(--ink-soft); font-size: 9px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.num.over { color: var(--alert); }
 .ref { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
 .pointer { fill: var(--ink); }
 </style>
@@ -150,7 +167,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     <section class="gauges" aria-label="Inclinometri">
       <figure class="gauge">
         <figcaption><span class="gname">Rollio</span><span class="gsub">da dietro</span></figcaption>
-        <svg viewBox="0 8 200 168" role="img" aria-label="Vista posteriore della Panda: mostra l’inclinazione laterale">
+        <svg viewBox="0 -2 200 178" role="img" aria-label="Vista posteriore della Panda: mostra l’inclinazione laterale">
           <g id="ticksR"></g>
           <line class="ref" x1="14" y1="100" x2="186" y2="100"/>
           <g id="gR">
@@ -158,11 +175,11 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
             <polygon class="pointer" points="100,24 95,34 105,34"/>
           </g>
         </svg>
-        <div class="read"><span class="num" id="rollNum">0,0°</span><span class="dir" id="rollDir">in piano</span></div>
+        <div class="read"><span class="num" id="rollNum">0°</span><span class="dir" id="rollDir">in piano</span></div>
       </figure>
       <figure class="gauge">
         <figcaption><span class="gname">Beccheggio</span><span class="gsub">laterale</span></figcaption>
-        <svg viewBox="0 8 200 168" role="img" aria-label="Vista laterale della Panda: mostra se il muso è alzato o abbassato">
+        <svg viewBox="0 -2 200 178" role="img" aria-label="Vista laterale della Panda: mostra se il muso è alzato o abbassato">
           <g id="ticksS"></g>
           <line class="ref" x1="14" y1="100" x2="186" y2="100"/>
           <g id="gS">
@@ -170,7 +187,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
             <polygon class="pointer" points="100,24 95,34 105,34"/>
           </g>
         </svg>
-        <div class="read"><span class="num" id="pitchNum">0,0°</span><span class="dir" id="pitchDir">in piano</span></div>
+        <div class="read"><span class="num" id="pitchNum">0°</span><span class="dir" id="pitchDir">in piano</span></div>
       </figure>
     </section>
 
@@ -183,7 +200,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
       </div>
     </div>
 
-    <section class="strip" aria-label="Velocità e direzione">
+    <section class="strip" aria-label="Velocità, direzione e altitudine">
       <div class="cell">
         <div><span class="lbl">Velocità GPS</span><span class="big"><span id="spdNum">--</span><span class="unit"> km/h</span></span></div>
       </div>
@@ -199,12 +216,16 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
             <text class="ctext" x="0" y="-5">N</text>
           </g>
         </svg>
-        <div><span class="lbl">Bussola</span><span class="big"><span id="hdgNum">--</span><span class="unit" id="hdgCard"></span></span></div>
+        <div><span class="lbl">Bussola<span id="hdgCard"></span></span><span class="big"><span id="hdgNum">--</span></span></div>
+      </div>
+      <div class="cell">
+        <div><span class="lbl">Altitudine</span><span class="big"><span id="altNum">--</span><span class="unit"> m</span></span></div>
       </div>
     </section>
 
     <div class="actions">
       <button class="btn primary" id="resetBtn" type="button">Reset sensori</button>
+      <button class="btn" id="view3dBtn" type="button" aria-pressed="false">Nascondi 3D</button>
       <button class="btn" id="liveBtn" type="button" aria-pressed="false">Avvia sensori</button>
     </div>
   </div>
@@ -287,7 +308,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     <p class="note">Il rollio è l’inclinazione laterale, il beccheggio è muso su o giù. Se un movimento va nel verso sbagliato, usa Inverti. «Reset sensori» prende la posizione attuale del telefono come livello e la ricorda. Se cambi il montaggio o un’inversione, lo zero si cancella.</p>
   </details>
 
-  <p class="note">L’anello fisso attorno all’auto è il livello orizzontale, il triangolo indica il muso. Il modello ruota attorno al suo centro, senza imbardata. La bussola usa il magnetometro, che in auto è disturbato da metallo ed elettronica: tienila come indicazione di massima. La velocità viene dal GPS.</p>
+  <p class="note">L’anello fisso attorno all’auto è il livello orizzontale, il triangolo indica il muso. Il modello ruota attorno al suo centro, senza imbardata. La bussola usa il magnetometro, che in auto è disturbato da metallo ed elettronica: tienila come indicazione di massima. La velocità e l’altitudine vengono dal GPS: l’altitudine può sbagliare di qualche decina di metri. Gli inclinometri arrivano a 40° e allargano la fascia da 0 a 10°: lì il disegno dell’auto si inclina più del reale, il numero resta quello vero.</p>
   </div>
 </main>
 
@@ -313,7 +334,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     zr: 0, zp: 0, t: 0, playing: false, speed: 1, sr: 0, sp: 0, dragging: false,
     model: null, holder: null, flip: false, carObj: null, simpleCar: null, paint: "#B8191E", redMat: null,
     live: false, liveG: null, liveCount: 0, wake: null,
-    lz: null, kmh: null, kmhAt: 0, hdgT: null, hdg: null, geoId: null, zoomed: false, fitted: false
+    lz: null, kmh: null, kmhAt: 0, alt: null, altAt: 0, no3D: false, hdgT: null, hdg: null, geoId: null, zoomed: false, fitted: false
   };
   var shown = {};
 
@@ -327,7 +348,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
   function savePrefs() {
     try {
       localStorage.setItem(PREF_KEY, JSON.stringify({
-        mount: S.mount, invRoll: S.invRoll, invPitch: S.invPitch, quatInv: S.quatInv, smooth: S.smooth, paint: S.paint, zl: S.lz
+        mount: S.mount, invRoll: S.invRoll, invPitch: S.invPitch, quatInv: S.quatInv, smooth: S.smooth, paint: S.paint, zl: S.lz, no3D: S.no3D
       }));
     } catch (e) { /* storage non disponibile */ }
   }
@@ -339,6 +360,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
       S.invRoll = !!p.invRoll; S.invPitch = !!p.invPitch; S.quatInv = !!p.quatInv;
       if (typeof p.smooth === "number" && p.smooth >= 0 && p.smooth <= 0.9) S.smooth = p.smooth;
       if (typeof p.paint === "string" && /^#[0-9a-fA-F]{6}$/.test(p.paint)) S.paint = p.paint;
+      if (typeof p.no3D === "boolean") S.no3D = p.no3D;
       if (Array.isArray(p.zl) && p.zl.length === 2 && isFinite(p.zl[0]) && isFinite(p.zl[1])) S.lz = [p.zl[0], p.zl[1]];
     } catch (e) { /* ignora */ }
   }
@@ -509,13 +531,16 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     S.kmh = (typeof ms === "number" && isFinite(ms) && ms >= 0) ? ms * 3.6 : null;
     S.kmhAt = performance.now();
   }
+  function setAlt(m, acc) {
+    if (typeof m === "number" && isFinite(m) && !(typeof acc === "number" && acc < 0)) { S.alt = m; S.altAt = performance.now(); }
+  }
   function setHeading(d) {
     if (typeof d === "number" && isFinite(d) && d >= 0) S.hdgT = d % 360;
   }
   function startGeo() {
     if (!navigator.geolocation) return;
     try {
-      S.geoId = navigator.geolocation.watchPosition(function (p) { setSpeed(p.coords.speed); }, function () { /* niente GPS */ },
+      S.geoId = navigator.geolocation.watchPosition(function (p) { setSpeed(p.coords.speed); setAlt(p.coords.altitude, p.coords.altitudeAccuracy == null ? 0 : p.coords.altitudeAccuracy); }, function () { /* niente GPS */ },
         { enableHighAccuracy: true, maximumAge: 1000 });
     } catch (e) { /* ignora */ }
   }
@@ -533,7 +558,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     window.removeEventListener("deviceorientation", onOrientation);
     if (NATIVE) tellApp("stopMotion");
     S.live = false; S.liveG = null;
-    stopGeo(); S.kmh = null; S.hdgT = null; S.hdg = null;
+    stopGeo(); S.kmh = null; S.alt = null; S.hdgT = null; S.hdg = null;
     try { if (S.wake) S.wake.release(); } catch (e) { /* ignora */ }
     S.wake = null;
     syncLive();
@@ -556,7 +581,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     // L’app chiama questa funzione circa 30 volte al secondo con la gravità di CoreMotion (in g).
     gravity: function (x, y, z) { if (S.live) { S.liveG = [x, y, z]; S.liveCount++; } },
     // Velocità GPS in m/s (negativa se non valida) e direzione della bussola in gradi (0 = nord).
-    gps: function (speed, acc) { if (S.live) setSpeed(speed); },
+    gps: function (speed, acc, alt, altAcc) { if (S.live) { setSpeed(speed); setAlt(alt, altAcc); } },
     heading: function (deg, acc) { if (S.live) setHeading(deg); },
     modelSaved: function (ok, msg) {
       $("dlModelBtn").disabled = false;
@@ -947,15 +972,27 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
   }
 
   /* ---------- inclinometri 2D ricavati dal modello ---------- */
+  // Scala degli inclinometri: fino a 40°, con la fascia 0–10° allargata tre volte.
+  var GMAX = 40;
+  function gaugeAng(a) {
+    var s = a < 0 ? -1 : 1, x = Math.min(Math.abs(a), GMAX);
+    return s * (x <= 10 ? x * 3 : 30 + (x - 10));
+  }
   function buildTicks(id) {
-    var s = "";
-    for (var a = -45; a <= 45; a += 5) {
-      var major = a % 15 === 0;
-      var r1 = major ? 79 : 84, r2 = 90, rad = a * Math.PI / 180;
-      s += '<line class="tick' + (major ? " major" : "") + '" x1="' + (100 + r1 * Math.sin(rad)).toFixed(1) +
-           '" y1="' + (100 - r1 * Math.cos(rad)).toFixed(1) + '" x2="' + (100 + r2 * Math.sin(rad)).toFixed(1) +
-           '" y2="' + (100 - r2 * Math.cos(rad)).toFixed(1) + '"/>';
-    }
+    var s = "", P = function (r, d) { var t = d * Math.PI / 180; return [(100 + r * Math.sin(t)).toFixed(1), (100 - r * Math.cos(t)).toFixed(1)]; };
+    var marks = [];
+    for (var a = 0; a <= 10; a++) marks.push(a);
+    for (a = 15; a <= GMAX; a += 5) marks.push(a);
+    marks.forEach(function (m) {
+      [1, -1].forEach(function (sg) {
+        if (m === 0 && sg < 0) return;
+        var major = m % 10 === 0, mid = m % 5 === 0, d = gaugeAng(m * sg);
+        var cls = m === GMAX ? "tick limit" : (major ? "tick major" : "tick");
+        var r1 = major ? 78 : (mid ? 82 : 85.5), a1 = P(r1, d), a2 = P(90, d);
+        s += '<line class="' + cls + '" x1="' + a1[0] + '" y1="' + a1[1] + '" x2="' + a2[0] + '" y2="' + a2[1] + '"/>';
+        if (major && m > 0) { var t = P(98, d); s += '<text class="tlab" x="' + t[0] + '" y="' + (+t[1] + 3).toFixed(1) + '">' + m + '</text>'; }
+      });
+    });
     $(id).innerHTML = s;
   }
   function setImg(el, url) {
@@ -1068,6 +1105,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
 
   /* ---------- ciclo principale ---------- */
   function fmt1(v) { return Math.abs(v).toFixed(1).replace(".", ","); }
+  function fmtA(v) { return Math.round(Math.abs(v)) + "°"; }
   function fmtT(v) { return v.toFixed(1).replace(".", ","); }
   function setText(id, val) { if (shown[id] !== val) { shown[id] = val; $(id).textContent = val; } }
 
@@ -1087,12 +1125,13 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     S.sr = tr + (S.sr - tr) * k;
     S.sp = tp + (S.sp - tp) * k;
 
-    setText("rollNum", fmt1(S.sr) + "°");
-    setText("rollDir", Math.abs(S.sr) < 0.5 ? "in piano" : (S.sr > 0 ? "a destra" : "a sinistra"));
-    setText("pitchNum", fmt1(S.sp) + "°");
-    setText("pitchDir", Math.abs(S.sp) < 0.5 ? "in piano" : (S.sp > 0 ? "muso su" : "muso giù"));
+    setText("rollNum", fmtA(S.sr)); $("rollNum").classList.toggle("over", Math.abs(S.sr) > GMAX);
+    setText("rollDir", Math.round(Math.abs(S.sr)) === 0 ? "in piano" : (S.sr > 0 ? "a destra" : "a sinistra"));
+    setText("pitchNum", fmtA(S.sp)); $("pitchNum").classList.toggle("over", Math.abs(S.sp) > GMAX);
+    setText("pitchDir", Math.round(Math.abs(S.sp)) === 0 ? "in piano" : (S.sp > 0 ? "muso su" : "muso giù"));
     var fresh = S.kmh != null && (now - S.kmhAt) < 5000;
     setText("spdNum", fresh ? String(Math.round(S.kmh)) : "--");
+    setText("altNum", S.alt != null && (now - S.altAt) < 10000 ? String(Math.round(S.alt)) : "--");
     if (S.hdgT == null) {
       setText("hdgNum", "--"); setText("hdgCard", "");
     } else {
@@ -1106,14 +1145,16 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     if (S.data && !S.dragging) $("scrub").value = S.dur ? Math.round(S.t / S.dur * 1000) : 0;
     setText("timeLbl", S.live ? "dal vivo" : fmtT(S.t) + " / " + fmtT(S.dur) + " s");
 
-    $("gR").setAttribute("transform", "rotate(" + S.sr.toFixed(2) + " 100 100)");
-    $("gS").setAttribute("transform", "rotate(" + S.sp.toFixed(2) + " 100 100)");
+    $("gR").setAttribute("transform", "rotate(" + gaugeAng(S.sr).toFixed(2) + " 100 100)");
+    $("gS").setAttribute("transform", "rotate(" + gaugeAng(S.sp).toFixed(2) + " 100 100)");
 
     if (has3D) {
       if (S.needCapture) { S.needCapture = false; captureViews(); }
-      setAttitude(S.sr, S.sp, 0);
-      updateCamera();
-      renderer.render(scene, camera);
+      if (!S.no3D) {
+        setAttitude(S.sr, S.sp, 0);
+        updateCamera();
+        renderer.render(scene, camera);
+      }
     }
     requestAnimationFrame(frame);
   }
@@ -1233,6 +1274,14 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
     setStatus("Avvia i sensori o carica dei dati, poi premi Reset.", true);
   }
   $("resetBtn").addEventListener("click", doZero);
+  function sync3D() {
+    document.body.classList.toggle("compact", S.no3D);
+    var b = $("view3dBtn");
+    b.textContent = S.no3D ? "Mostra 3D" : "Nascondi 3D";
+    b.setAttribute("aria-pressed", S.no3D ? "true" : "false");
+    if (!S.no3D) requestAnimationFrame(resize);
+  }
+  $("view3dBtn").addEventListener("click", function () { S.no3D = !S.no3D; savePrefs(); sync3D(); });
   $("unzeroBtn").addEventListener("click", function () {
     S.zr = 0; S.zp = 0; S.lz = null; savePrefs();
     setStatus("Zero cancellato.", false);
@@ -1253,6 +1302,7 @@ details.settings summary { cursor: pointer; font-weight: 600; min-height: 44px; 
   syncControls();
   syncPaintUI();
   syncPlay();
+  sync3D();
   if (has3D) {
     try { init3D(); }
     catch (e) { has3D = false; setStatus("Non riesco ad avviare la grafica 3D su questo dispositivo.", true); }
